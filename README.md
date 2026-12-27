@@ -30,6 +30,6 @@ If you prefer to run the tool offline without using the live web link:
 2. Double-click index.html to open it in any modern browser (Chrome, Edge, Firefox, or Safari).
 3. Grant microphone permissions when prompted and click Start Masker.
 
-📄 License
+## 📄 License
+This project is dedicated to the public domain under [The Unlicense](https://unlicense.org). Anyone is free to copy, modify, publish, use, compile, sell, or distribute this software for any purpose, commercial or non-commercial, and by any means.
 
-This project is open source and available under the MIT License.
