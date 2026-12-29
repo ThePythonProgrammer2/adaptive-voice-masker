@@ -2,7 +2,7 @@
 Adaptive Voice Masker v3
 
 A privacy-focused, browser-based acoustic masking tool that protects spoken conversations and blocks external chatter. It runs 100% locally in your browser with zero server uploads or external dependencies.
-🔗 Launch Live App (Replace with your actual GitHub Pages link)
+🔗 Launch Live App (https://thepythonprogrammer2.github.io/adaptive-voice-masker/)
 
 🔒 Privacy First
 
