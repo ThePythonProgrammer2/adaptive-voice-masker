@@ -1,0 +1,1285 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Adaptive Voice Masker v3 — Studio Console</title>
+  <style>
+    :root {
+      --bg-canvas: #07090d;
+      --bg-shell: #0d1118;
+      --bg-module: #131823;
+      --bg-inset: #090c12;
+      --border-subtle: rgba(255, 255, 255, 0.07);
+      --border-highlight: rgba(255, 255, 255, 0.14);
+      --text-primary: #f8fafc;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+      --accent-cyan: #00f5d4;
+      --accent-blue: #38bdf8;
+      --accent-emerald: #10b981;
+      --accent-amber: #f59e0b;
+      --accent-crimson: #ef4444;
+      --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body {
+      font-family: var(--font-sans);
+      background-color: var(--bg-canvas);
+      background-image:
+        radial-gradient(circle at 18% 12%, rgba(56, 189, 248, 0.08) 0%, transparent 42%),
+        radial-gradient(circle at 82% 88%, rgba(0, 245, 212, 0.06) 0%, transparent 45%);
+      color: var(--text-primary);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      margin: 0;
+      padding: 24px;
+    }
+
+    .card {
+      background: linear-gradient(180deg, rgba(19, 24, 35, 0.96) 0%, rgba(12, 16, 24, 0.98) 100%);
+      backdrop-filter: blur(18px);
+      border-radius: 22px;
+      width: 100%;
+      max-width: 860px;
+      padding: 28px;
+      box-shadow:
+        0 30px 70px rgba(0, 0, 0, 0.8),
+        0 0 0 1px var(--border-subtle),
+        inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      transition: box-shadow 0.35s ease, border-color 0.35s ease;
+    }
+
+    .card:has(.status-badge.triggered) {
+      box-shadow:
+        0 30px 70px rgba(0, 0, 0, 0.8),
+        0 0 36px rgba(0, 245, 212, 0.12),
+        0 0 0 1px rgba(0, 245, 212, 0.32),
+        inset 0 1px 0 rgba(255, 255, 255, 0.1);
+    }
+
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      padding-bottom: 18px;
+      margin-bottom: 18px;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .brand-cluster {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 11px;
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.18), rgba(0, 245, 212, 0.12));
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      display: grid;
+      place-items: center;
+      color: var(--accent-cyan);
+      flex-shrink: 0;
+    }
+
+    .brand-title-group {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    h2 {
+      margin: 0;
+      font-size: 1.15rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--text-primary);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .version-tag {
+      font-family: var(--font-mono);
+      font-size: 0.65rem;
+      font-weight: 600;
+      padding: 2px 6px;
+      border-radius: 5px;
+      background: rgba(56, 189, 248, 0.12);
+      color: var(--accent-blue);
+      border: 1px solid rgba(56, 189, 248, 0.22);
+      letter-spacing: 0.04em;
+    }
+
+    .subtitle {
+      font-size: 0.78rem;
+      color: var(--text-secondary);
+      margin: 0;
+      line-height: 1.45;
+    }
+
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      font-weight: 700;
+      padding: 6px 13px;
+      border-radius: 999px;
+      background: var(--bg-inset);
+      color: var(--text-secondary);
+      border: 1px solid var(--border-highlight);
+      letter-spacing: 0.08em;
+      white-space: nowrap;
+      transition: all 0.2s ease;
+    }
+
+    .status-badge::before {
+      content: '';
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--text-muted);
+      transition: all 0.2s ease;
+    }
+
+    .card:has(#toggleBtn.active) .status-badge:not(.triggered):not(.calibrating) {
+      color: var(--accent-blue);
+      border-color: rgba(56, 189, 248, 0.35);
+      background: rgba(56, 189, 248, 0.08);
+    }
+
+    .card:has(#toggleBtn.active) .status-badge:not(.triggered):not(.calibrating)::before {
+      background: var(--accent-blue);
+      box-shadow: 0 0 8px var(--accent-blue);
+    }
+
+    .status-badge.triggered {
+      background: rgba(0, 245, 212, 0.12);
+      color: var(--accent-cyan);
+      border-color: rgba(0, 245, 212, 0.45);
+      box-shadow: 0 0 18px rgba(0, 245, 212, 0.18);
+    }
+
+    .status-badge.triggered::before {
+      background: var(--accent-cyan);
+      box-shadow: 0 0 10px var(--accent-cyan);
+      animation: pulseDot 1.2s infinite ease-in-out;
+    }
+
+    .status-badge.calibrating {
+      background: rgba(245, 158, 11, 0.14);
+      color: #fbbf24;
+      border-color: rgba(245, 158, 11, 0.45);
+    }
+
+    .status-badge.calibrating::before {
+      background: #fbbf24;
+      box-shadow: 0 0 10px #fbbf24;
+      animation: pulseDot 0.7s infinite ease-in-out;
+    }
+
+    @keyframes pulseDot {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.45); opacity: 0.65; }
+    }
+
+    .error-box {
+      display: none;
+      background: rgba(127, 29, 29, 0.28);
+      border: 1px solid rgba(239, 68, 68, 0.45);
+      color: #fecaca;
+      font-size: 0.8rem;
+      padding: 12px 14px;
+      border-radius: 12px;
+      margin-bottom: 18px;
+    }
+
+    .console-grid {
+      display: grid;
+      grid-template-columns: 1fr 1.15fr;
+      gap: 18px;
+      align-items: stretch;
+    }
+
+    @media (max-width: 760px) {
+      .console-grid {
+        grid-template-columns: 1fr;
+      }
+      .card {
+        padding: 20px;
+      }
+    }
+
+    .panel {
+      background: var(--bg-module);
+      border: 1px solid var(--border-subtle);
+      border-radius: 16px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03);
+    }
+
+    .panel-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      font-weight: 700;
+      letter-spacing: 0.09em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .mic-row {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .mic-row label {
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+      margin: 0;
+    }
+
+    .select-wrap {
+      position: relative;
+    }
+
+    select {
+      width: 100%;
+      appearance: none;
+      padding: 10px 34px 10px 12px;
+      background: var(--bg-inset);
+      border: 1px solid var(--border-highlight);
+      color: var(--text-primary);
+      border-radius: 10px;
+      font-family: var(--font-sans);
+      font-size: 0.82rem;
+      font-weight: 500;
+      outline: none;
+      cursor: pointer;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    select:hover, select:focus {
+      border-color: var(--accent-blue);
+      box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.12);
+    }
+
+    .select-wrap::after {
+      content: '▾';
+      position: absolute;
+      right: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--text-secondary);
+      font-size: 0.8rem;
+      pointer-events: none;
+    }
+
+    .btn-row {
+      display: flex;
+      gap: 10px;
+    }
+
+    button {
+      font-family: var(--font-sans);
+      font-size: 0.86rem;
+      font-weight: 600;
+      border: none;
+      border-radius: 11px;
+      cursor: pointer;
+      transition: transform 0.12s ease, background 0.18s ease, box-shadow 0.18s ease, opacity 0.15s ease;
+    }
+
+    button:active:not(:disabled) {
+      transform: translateY(1px);
+    }
+
+    button:disabled {
+      opacity: 0.38;
+      cursor: not-allowed;
+    }
+
+    #toggleBtn {
+      flex: 1.35;
+      padding: 13px 16px;
+      background: linear-gradient(135deg, #0ea5e9 0%, #2563eb 100%);
+      color: #ffffff;
+      box-shadow: 0 8px 20px rgba(37, 99, 235, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+    }
+
+    #toggleBtn:hover:not(:disabled) {
+      background: linear-gradient(135deg, #38bdf8 0%, #3b82f6 100%);
+      box-shadow: 0 10px 24px rgba(56, 189, 248, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+    }
+
+    #toggleBtn.active {
+      background: linear-gradient(135deg, #ef4444 0%, #b91c1c 100%);
+      box-shadow: 0 8px 22px rgba(239, 68, 68, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+    }
+
+    #toggleBtn.active:hover {
+      background: linear-gradient(135deg, #f87171 0%, #dc2626 100%);
+    }
+
+    button.secondary {
+      flex: 0.85;
+      padding: 13px 12px;
+      background: var(--bg-inset);
+      color: var(--text-primary);
+      border: 1px solid var(--border-highlight);
+    }
+
+    button.secondary:hover:not(:disabled) {
+      background: #192030;
+      border-color: rgba(255, 255, 255, 0.24);
+    }
+
+    .presets-group {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .presets-label {
+      font-size: 0.74rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    .presets {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 7px;
+    }
+
+    .preset-btn {
+      padding: 9px 8px;
+      font-size: 0.74rem;
+      font-weight: 600;
+      background: var(--bg-inset);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-secondary);
+      border-radius: 9px;
+      text-align: center;
+    }
+
+    .preset-btn:hover {
+      background: rgba(56, 189, 248, 0.1);
+      border-color: rgba(56, 189, 248, 0.35);
+      color: var(--text-primary);
+    }
+
+    .meters-deck {
+      margin-top: auto;
+      background: var(--bg-inset);
+      border: 1px solid var(--border-subtle);
+      border-radius: 12px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .meter-block label {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.74rem;
+      font-weight: 500;
+      color: var(--text-secondary);
+      margin-bottom: 6px;
+    }
+
+    #threshText {
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      color: var(--accent-amber);
+      background: rgba(245, 158, 11, 0.1);
+      padding: 2px 7px;
+      border-radius: 5px;
+      border: 1px solid rgba(245, 158, 11, 0.25);
+    }
+
+    .meter-bg {
+      position: relative;
+      width: 100%;
+      height: 10px;
+      background: #05070a;
+      border-radius: 99px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.85);
+    }
+
+    .meter-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 99px;
+      transition: width 0.04s linear;
+    }
+
+    #micMeter {
+      background: linear-gradient(90deg, #059669 0%, #10b981 65%, #00f5d4 100%) !important;
+      box-shadow: 0 0 10px rgba(16, 185, 129, 0.45);
+    }
+
+    #outMeter {
+      background: linear-gradient(90deg, #2563eb 0%, #38bdf8 65%, #00f5d4 100%) !important;
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.45);
+    }
+
+    .threshold-marker {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 2.5px;
+      background: var(--accent-amber);
+      box-shadow: 0 0 8px var(--accent-amber);
+      left: 10%;
+      z-index: 2;
+      transition: left 0.25s ease;
+    }
+
+    .control {
+      background: var(--bg-inset);
+      border: 1px solid var(--border-subtle);
+      border-radius: 12px;
+      padding: 11px 14px;
+      transition: border-color 0.15s ease;
+    }
+
+    .control:hover {
+      border-color: var(--border-highlight);
+    }
+
+    .control label {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.79rem;
+      font-weight: 500;
+      color: var(--text-primary);
+      margin-bottom: 8px;
+    }
+
+    .control label span:last-child {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: var(--accent-cyan);
+      background: rgba(0, 245, 212, 0.08);
+      border: 1px solid rgba(0, 245, 212, 0.2);
+      padding: 2px 8px;
+      border-radius: 6px;
+      min-width: 52px;
+      text-align: right;
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 6px;
+      background: #1b2232;
+      border-radius: 99px;
+      outline: none;
+      cursor: pointer;
+      margin: 4px 0 2px 0;
+      border: 1px solid rgba(255, 255, 255, 0.05);
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #ffffff;
+      border: 3px solid var(--accent-cyan);
+      box-shadow: 0 0 10px rgba(0, 245, 212, 0.55);
+      cursor: pointer;
+      transition: transform 0.12s ease, box-shadow 0.12s ease;
+    }
+
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.16);
+      box-shadow: 0 0 14px rgba(0, 245, 212, 0.85);
+    }
+
+    input[type="range"]::-moz-range-thumb {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #ffffff;
+      border: 3px solid var(--accent-cyan);
+      box-shadow: 0 0 10px rgba(0, 245, 212, 0.55);
+      cursor: pointer;
+      transition: transform 0.12s ease, box-shadow 0.12s ease;
+    }
+
+    .footer-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 18px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border-subtle);
+      font-size: 0.73rem;
+      color: var(--text-muted);
+    }
+
+    .kbd-hint {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    kbd {
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+      background: var(--bg-inset);
+      border: 1px solid var(--border-highlight);
+      border-bottom-width: 2px;
+      padding: 2px 7px;
+      border-radius: 5px;
+    }
+
+    .engine-specs {
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      color: var(--text-muted);
+    }
+  </style>
+</head>
+<body>
+
+<div class="card">
+  <div class="header">
+    <div class="brand-cluster">
+      <div class="brand-icon" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M2 10v3"/><path d="M6 6v11"/><path d="M10 3v18"/><path d="M14 8v7"/><path d="M18 5v13"/><path d="M22 10v3"/>
+        </svg>
+      </div>
+      <div class="brand-title-group">
+        <h2>Adaptive Voice Masker <span class="version-tag">v3.0 DSP</span></h2>
+        <p class="subtitle">Real-time stereo pink &amp; brown noise, shifting formant babble, and quad-overlap reversed vocal grains.</p>
+      </div>
+    </div>
+    <span class="status-badge" id="statusBadge">IDLE</span>
+  </div>
+
+  <div class="error-box" id="errorBox"></div>
+
+  <div class="console-grid">
+    <!-- Left Module: Engine I/O, Presets & Telemetry -->
+    <div class="panel">
+      <div class="panel-header">
+        <span>01 // Engine &amp; I/O</span>
+        <span>LOCAL FILE:// READY</span>
+      </div>
+
+      <div class="mic-row">
+        <label for="micSelect">Room Microphone Input</label>
+        <div class="select-wrap">
+          <select id="micSelect">
+            <option value="">Default Microphone</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="btn-row">
+        <button id="toggleBtn">Start Masker</button>
+        <button id="calBtn" class="secondary" disabled>Auto-Calibrate</button>
+      </div>
+
+      <div class="presets-group">
+        <span class="presets-label">Acoustic Environment Profiles</span>
+        <div class="presets">
+          <button class="preset-btn" id="presetQuiet">Quiet Room</button>
+          <button class="preset-btn" id="presetNearby">Nearby Voices</button>
+          <button class="preset-btn" id="presetHeavy">Heavy Chatter</button>
+        </div>
+      </div>
+
+      <div class="meters-deck">
+        <div class="meter-block">
+          <label><span>Speech Cadence Energy (Yellow = Floor)</span><span id="threshText">Floor: 1.0%</span></label>
+          <div class="meter-bg">
+            <div class="threshold-marker" id="threshMarker"></div>
+            <div class="meter-fill" id="micMeter" style="background:#10b981;"></div>
+          </div>
+        </div>
+
+        <div class="meter-block">
+          <label><span>Stereo Cocoon Output</span></label>
+          <div class="meter-bg">
+            <div class="meter-fill" id="outMeter" style="background:#3b82f6;"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right Module: Acoustic Synthesis Matrix -->
+    <div class="panel">
+      <div class="panel-header">
+        <span>02 // Acoustic Synthesis Matrix</span>
+        <span>5 PARAMETERS</span>
+      </div>
+
+      <div class="control">
+        <label><span>Idle Floor Volume</span><span id="baseVal">14%</span></label>
+        <input type="range" id="baseSlider" min="0" max="0.45" step="0.01" value="0.14">
+      </div>
+
+      <div class="control">
+        <label><span>Speech Trigger Sensitivity</span><span id="sensVal">4.2x</span></label>
+        <input type="range" id="sensSlider" min="0.5" max="10.0" step="0.1" value="4.2">
+      </div>
+
+      <div class="control">
+        <label><span>Shifting Formant Babble</span><span id="murmurVal">50%</span></label>
+        <input type="range" id="murmurSlider" min="0" max="1" step="0.05" value="0.50">
+      </div>
+
+      <div class="control">
+        <label><span>Live Reversed-Grain Scrambler</span><span id="scrambleVal">30%</span></label>
+        <input type="range" id="scrambleSlider" min="0" max="1" step="0.05" value="0.30">
+      </div>
+
+      <div class="control">
+        <label><span>Max Volume Ceiling</span><span id="maxVal">80%</span></label>
+        <input type="range" id="maxSlider" min="0.2" max="1.0" step="0.05" value="0.80">
+      </div>
+    </div>
+  </div>
+
+  <div class="footer-bar">
+    <span class="kbd-hint">Press <kbd>Spacebar</kbd> anytime to start/stop</span>
+    <span class="engine-specs">AUTO-SAVE ENABLED &bull; ZERO-ORIGIN AUDIO WORKLET</span>
+  </div>
+</div>
+
+<script>
+  const workletSource = `
+    class VoiceMaskerProcessor extends AudioWorkletProcessor {
+      constructor() {
+        super();
+        this.bL = new Float32Array(7);
+        this.bR = new Float32Array(7);
+        this.brownL = 0;
+        this.brownR = 0;
+        this.phaseL = new Float32Array([0.1, 1.4, 2.9, 4.3]);
+        this.phaseR = new Float32Array([0.8, 2.2, 3.7, 5.1]);
+        this.ratesL = new Float32Array([3.1, 3.8, 4.5, 5.3]);
+        this.ratesR = new Float32Array([3.3, 4.1, 4.8, 5.6]);
+
+        this.ringSize = 24000;
+        this.ring = new Float32Array(this.ringSize);
+        this.writeIdx = 0;
+
+        this.grainLen = 4096;
+        this.gPos = new Int32Array([0, 2048, 1024, 3072]);
+        this.gStart = new Int32Array([0, 3000, 1500, 4500]);
+
+        this.fastEnv = 0;
+        this.slowEnv = 0;
+        this.heldLevel = 0;
+        this.holdSamples = 0;
+        this.currentGain = 0;
+        this.noiseFloor = 0.01;
+        this.isCalibrating = false;
+        this.calSum = 0;
+        this.calCount = 0;
+
+        this.params = { base: 0.14, sens: 4.2, murmur: 0.5, scramble: 0.3, max: 0.8 };
+        this.uiCounter = 0;
+
+        this.port.onmessage = (e) => {
+          if (e.data.type === 'params') {
+            Object.assign(this.params, e.data.value);
+          } else if (e.data.type === 'calibrate') {
+            this.isCalibrating = true;
+            this.calSum = 0;
+            this.calCount = 0;
+          }
+        };
+      }
+
+      pinkSample(b) {
+        const w = Math.random() * 2 - 1;
+        b[0] = 0.99886 * b[0] + w * 0.0555179;
+        b[1] = 0.99332 * b[1] + w * 0.0750759;
+        b[2] = 0.96900 * b[2] + w * 0.1538520;
+        b[3] = 0.86650 * b[3] + w * 0.3104856;
+        b[4] = 0.55000 * b[4] + w * 0.5329522;
+        b[5] = -0.7616 * b[5] - w * 0.0168980;
+        const out = (b[0] + b[1] + b[2] + b[3] + b[4] + b[5] + b[6] + w * 0.5362) * 0.045;
+        b[6] = w * 0.115926;
+        return out;
+      }
+
+      stepGrain(idx) {
+        const pos = this.gPos[idx];
+        const win = 0.5 * (1 - Math.cos((2 * Math.PI * pos) / this.grainLen));
+        const readIdx = (this.gStart[idx] - pos + this.ringSize) % this.ringSize;
+        const val = this.ring[readIdx] * win;
+        this.gPos[idx] = pos + 1;
+        if (this.gPos[idx] >= this.grainLen) {
+          this.gPos[idx] = 0;
+          this.gStart[idx] = (this.writeIdx - Math.floor(Math.random() * 6000) - 256 + this.ringSize) % this.ringSize;
+        }
+        return val;
+      }
+
+      process(inputs, outputs) {
+        const input = inputs[0] && inputs[0][0];
+        const outL = outputs[0][0];
+        const outR = outputs[0][1];
+        if (!outL || !outR) return true;
+
+        const dt = 1 / sampleRate;
+        const holdMax = Math.floor(sampleRate * 0.85);
+
+        for (let i = 0; i < outL.length; i++) {
+          const mic = input ? input[i] : 0;
+
+          this.ring[this.writeIdx] = mic;
+          this.writeIdx = (this.writeIdx + 1) % this.ringSize;
+
+          const absMic = Math.abs(mic);
+          this.fastEnv += (absMic - this.fastEnv) * 0.004;
+          this.slowEnv += (absMic - this.slowEnv) * 0.00015;
+          const speechEnergy = this.fastEnv + Math.max(0, this.fastEnv - this.slowEnv) * 1.8;
+
+          if (this.isCalibrating) {
+            this.calSum += speechEnergy;
+            this.calCount++;
+            if (this.calCount >= sampleRate * 2.5) {
+              this.noiseFloor = Math.max(0.004, (this.calSum / this.calCount) * 1.3);
+              this.isCalibrating = false;
+              this.port.postMessage({ type: 'calibrated', floor: this.noiseFloor });
+            }
+          }
+
+          const aboveFloor = Math.max(0, speechEnergy - this.noiseFloor);
+          if (aboveFloor > this.heldLevel) {
+            this.heldLevel = aboveFloor;
+            this.holdSamples = holdMax;
+          } else if (this.holdSamples > 0) {
+            this.holdSamples--;
+          } else {
+            this.heldLevel *= 0.99985;
+          }
+
+          const targetGain = Math.min(this.params.max, this.params.base + this.heldLevel * this.params.sens);
+          const smooth = targetGain > this.currentGain ? 0.0012 : 0.00015;
+          this.currentGain += (targetGain - this.currentGain) * smooth;
+
+          const pL = this.pinkSample(this.bL);
+          const pR = this.pinkSample(this.bR);
+
+          this.brownL = (this.brownL + (Math.random() * 2 - 1) * 0.04) * 0.996;
+          this.brownR = (this.brownR + (Math.random() * 2 - 1) * 0.04) * 0.996;
+
+          let modL = 0;
+          let modR = 0;
+          for (let v = 0; v < 4; v++) {
+            this.phaseL[v] += 2 * Math.PI * this.ratesL[v] * dt;
+            this.phaseR[v] += 2 * Math.PI * this.ratesR[v] * dt;
+            modL += Math.max(0, Math.sin(this.phaseL[v]));
+            modR += Math.max(0, Math.sin(this.phaseR[v]));
+          }
+          const babbleL = pL * (modL / 2.0) * this.params.murmur * 1.4;
+          const babbleR = pR * (modR / 2.0) * this.params.murmur * 1.4;
+
+          const grainL = (this.stepGrain(0) + this.stepGrain(1)) * this.params.scramble * 3.2;
+          const grainR = (this.stepGrain(2) + this.stepGrain(3)) * this.params.scramble * 3.2;
+
+          outL[i] = (pL + this.brownL * 0.45 + babbleL + grainL) * this.currentGain;
+          outR[i] = (pR + this.brownR * 0.45 + babbleR + grainR) * this.currentGain;
+        }
+
+        this.uiCounter++;
+        if (this.uiCounter >= 12) {
+          this.uiCounter = 0;
+          this.port.postMessage({
+            type: 'meters',
+            energy: this.fastEnv,
+            gain: this.currentGain,
+            active: this.holdSamples > (holdMax * 0.25)
+          });
+        }
+        return true;
+      }
+    }
+    registerProcessor('voice-masker', VoiceMaskerProcessor);
+  `;
+
+  // Fallback real-time DSP engine if opened from file:// where Chrome blocks blob:null AudioWorklets
+  function createFallbackProcessor(ctx, sampleRate) {
+    const bufferSize = 2048;
+    const node = ctx.createScriptProcessor(bufferSize, 1, 2);
+
+    const bL = new Float32Array(7);
+    const bR = new Float32Array(7);
+    let brownL = 0;
+    let brownR = 0;
+    const phaseL = new Float32Array([0.1, 1.4, 2.9, 4.3]);
+    const phaseR = new Float32Array([0.8, 2.2, 3.7, 5.1]);
+    const ratesL = new Float32Array([3.1, 3.8, 4.5, 5.3]);
+    const ratesR = new Float32Array([3.3, 4.1, 4.8, 5.6]);
+
+    const ringSize = 24000;
+    const ring = new Float32Array(ringSize);
+    let writeIdx = 0;
+
+    const grainLen = 4096;
+    const gPos = new Int32Array([0, 2048, 1024, 3072]);
+    const gStart = new Int32Array([0, 3000, 1500, 4500]);
+
+    let fastEnv = 0;
+    let slowEnv = 0;
+    let heldLevel = 0;
+    let holdSamples = 0;
+    let currentGain = 0;
+    let noiseFloor = 0.01;
+    let isCalibrating = false;
+    let calSum = 0;
+    let calCount = 0;
+
+    const params = { base: 0.14, sens: 4.2, murmur: 0.5, scramble: 0.3, max: 0.8 };
+
+    function pinkSample(b) {
+      const w = Math.random() * 2 - 1;
+      b[0] = 0.99886 * b[0] + w * 0.0555179;
+      b[1] = 0.99332 * b[1] + w * 0.0750759;
+      b[2] = 0.96900 * b[2] + w * 0.1538520;
+      b[3] = 0.86650 * b[3] + w * 0.3104856;
+      b[4] = 0.55000 * b[4] + w * 0.5329522;
+      b[5] = -0.7616 * b[5] - w * 0.0168980;
+      const out = (b[0] + b[1] + b[2] + b[3] + b[4] + b[5] + b[6] + w * 0.5362) * 0.045;
+      b[6] = w * 0.115926;
+      return out;
+    }
+
+    function stepGrain(idx) {
+      const pos = gPos[idx];
+      const win = 0.5 * (1 - Math.cos((2 * Math.PI * pos) / grainLen));
+      const readIdx = (gStart[idx] - pos + ringSize) % ringSize;
+      const val = ring[readIdx] * win;
+      gPos[idx] = pos + 1;
+      if (gPos[idx] >= grainLen) {
+        gPos[idx] = 0;
+        gStart[idx] = (writeIdx - Math.floor(Math.random() * 6000) - 256 + ringSize) % ringSize;
+      }
+      return val;
+    }
+
+    node.onaudioprocess = (e) => {
+      const input = e.inputBuffer.getChannelData(0);
+      const outL = e.outputBuffer.getChannelData(0);
+      const outR = e.outputBuffer.getChannelData(1);
+      const dt = 1 / sampleRate;
+      const holdMax = Math.floor(sampleRate * 0.85);
+
+      for (let i = 0; i < outL.length; i++) {
+        const mic = input ? input[i] : 0;
+        ring[writeIdx] = mic;
+        writeIdx = (writeIdx + 1) % ringSize;
+
+        const absMic = Math.abs(mic);
+        fastEnv += (absMic - fastEnv) * 0.004;
+        slowEnv += (absMic - slowEnv) * 0.00015;
+        const speechEnergy = fastEnv + Math.max(0, fastEnv - slowEnv) * 1.8;
+
+        if (isCalibrating) {
+          calSum += speechEnergy;
+          calCount++;
+          if (calCount >= sampleRate * 2.5) {
+            noiseFloor = Math.max(0.004, (calSum / calCount) * 1.3);
+            isCalibrating = false;
+            if (node.onMessage) node.onMessage({ type: 'calibrated', floor: noiseFloor });
+          }
+        }
+
+        const aboveFloor = Math.max(0, speechEnergy - noiseFloor);
+        if (aboveFloor > heldLevel) {
+          heldLevel = aboveFloor;
+          holdSamples = holdMax;
+        } else if (holdSamples > 0) {
+          holdSamples--;
+        } else {
+          heldLevel *= 0.99985;
+        }
+
+        const targetGain = Math.min(params.max, params.base + heldLevel * params.sens);
+        const smooth = targetGain > currentGain ? 0.0012 : 0.00015;
+        currentGain += (targetGain - currentGain) * smooth;
+
+        const pL = pinkSample(bL);
+        const pR = pinkSample(bR);
+
+        brownL = (brownL + (Math.random() * 2 - 1) * 0.04) * 0.996;
+        brownR = (brownR + (Math.random() * 2 - 1) * 0.04) * 0.996;
+
+        let modL = 0;
+        let modR = 0;
+        for (let v = 0; v < 4; v++) {
+          phaseL[v] += 2 * Math.PI * ratesL[v] * dt;
+          phaseR[v] += 2 * Math.PI * ratesR[v] * dt;
+          modL += Math.max(0, Math.sin(phaseL[v]));
+          modR += Math.max(0, Math.sin(phaseR[v]));
+        }
+        const babbleL = pL * (modL / 2.0) * params.murmur * 1.4;
+        const babbleR = pR * (modR / 2.0) * params.murmur * 1.4;
+
+        const grainL = (stepGrain(0) + stepGrain(1)) * params.scramble * 3.2;
+        const grainR = (stepGrain(2) + stepGrain(3)) * params.scramble * 3.2;
+
+        outL[i] = (pL + brownL * 0.45 + babbleL + grainL) * currentGain;
+        outR[i] = (pR + brownR * 0.45 + babbleR + grainR) * currentGain;
+      }
+
+      if (node.onMessage) {
+        node.onMessage({
+          type: 'meters',
+          energy: fastEnv,
+          gain: currentGain,
+          active: holdSamples > (holdMax * 0.25)
+        });
+      }
+    };
+
+    node.postMessage = (msg) => {
+      if (msg.type === 'params') Object.assign(params, msg.value);
+      else if (msg.type === 'calibrate') { isCalibrating = true; calSum = 0; calCount = 0; }
+    };
+
+    return node;
+  }
+
+  let audioCtx = null;
+  let micStream = null;
+  let dspPort = null;
+  let wakeLock = null;
+  let lfoInterval = null;
+  let isRunning = false;
+
+  const micSelect = document.getElementById('micSelect');
+  const toggleBtn = document.getElementById('toggleBtn');
+  const calBtn = document.getElementById('calBtn');
+  const errorBox = document.getElementById('errorBox');
+  const baseSlider = document.getElementById('baseSlider');
+  const sensSlider = document.getElementById('sensSlider');
+  const murmurSlider = document.getElementById('murmurSlider');
+  const scrambleSlider = document.getElementById('scrambleSlider');
+  const maxSlider = document.getElementById('maxSlider');
+  const micMeter = document.getElementById('micMeter');
+  const outMeter = document.getElementById('outMeter');
+  const statusBadge = document.getElementById('statusBadge');
+  const threshMarker = document.getElementById('threshMarker');
+  const threshText = document.getElementById('threshText');
+
+  function showError(msg) {
+    errorBox.textContent = msg;
+    errorBox.style.display = 'block';
+  }
+
+  function clearError() {
+    errorBox.textContent = '';
+    errorBox.style.display = 'none';
+  }
+
+  async function populateMicrophones() {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return;
+    try {
+      const devices = await navigator.mediaDevices.enumerateDevices();
+      const mics = devices.filter((d) => d.kind === 'audioinput');
+      const currentVal = micSelect.value;
+      micSelect.innerHTML = '';
+      if (mics.length === 0) {
+        const opt = document.createElement('option');
+        opt.value = '';
+        opt.textContent = 'Default Microphone';
+        micSelect.appendChild(opt);
+        return;
+      }
+      mics.forEach((mic, idx) => {
+        const opt = document.createElement('option');
+        opt.value = mic.deviceId;
+        opt.textContent = mic.label || ('Microphone ' + (idx + 1));
+        micSelect.appendChild(opt);
+      });
+      if (currentVal) micSelect.value = currentVal;
+    } catch (e) {}
+  }
+
+  populateMicrophones();
+  if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) {
+    navigator.mediaDevices.addEventListener('devicechange', populateMicrophones);
+  }
+
+  micSelect.addEventListener('change', () => {
+    if (isRunning) {
+      stop();
+      start();
+    }
+  });
+
+  function syncSettings() {
+    const vals = {
+      base: parseFloat(baseSlider.value),
+      sens: parseFloat(sensSlider.value),
+      murmur: parseFloat(murmurSlider.value),
+      scramble: parseFloat(scrambleSlider.value),
+      max: parseFloat(maxSlider.value)
+    };
+    document.getElementById('baseVal').textContent = Math.round(vals.base * 100) + '%';
+    document.getElementById('sensVal').textContent = vals.sens.toFixed(1) + 'x';
+    document.getElementById('murmurVal').textContent = Math.round(vals.murmur * 100) + '%';
+    document.getElementById('scrambleVal').textContent = Math.round(vals.scramble * 100) + '%';
+    document.getElementById('maxVal').textContent = Math.round(vals.max * 100) + '%';
+    try {
+      localStorage.setItem('voiceMaskerSettings', JSON.stringify(vals));
+    } catch (e) {}
+    if (dspPort) {
+      dspPort.postMessage({ type: 'params', value: vals });
+    }
+  }
+
+  try {
+    const saved = JSON.parse(localStorage.getItem('voiceMaskerSettings') || 'null');
+    if (saved) {
+      baseSlider.value = saved.base;
+      sensSlider.value = saved.sens;
+      murmurSlider.value = saved.murmur;
+      scrambleSlider.value = saved.scramble;
+      maxSlider.value = saved.max;
+    }
+  } catch (e) {}
+  syncSettings();
+
+  [baseSlider, sensSlider, murmurSlider, scrambleSlider, maxSlider].forEach((s) => {
+    s.addEventListener('input', syncSettings);
+  });
+
+  function applyPreset(base, sens, murmur, scramble, max) {
+    baseSlider.value = base;
+    sensSlider.value = sens;
+    murmurSlider.value = murmur;
+    scrambleSlider.value = scramble;
+    maxSlider.value = max;
+    syncSettings();
+  }
+
+  document.getElementById('presetQuiet').addEventListener('click', () => applyPreset(0.10, 3.0, 0.35, 0.20, 0.65));
+  document.getElementById('presetNearby').addEventListener('click', () => applyPreset(0.16, 4.5, 0.55, 0.35, 0.85));
+  document.getElementById('presetHeavy').addEventListener('click', () => applyPreset(0.25, 6.5, 0.70, 0.50, 0.95));
+
+  function triggerCalibration() {
+    if (!dspPort) return;
+    calBtn.disabled = true;
+    statusBadge.textContent = 'CALIBRATING...';
+    statusBadge.className = 'status-badge calibrating';
+    dspPort.postMessage({ type: 'calibrate' });
+  }
+
+  function handleDspMessage(data) {
+    if (data.type === 'calibrated') {
+      calBtn.disabled = false;
+      threshMarker.style.left = Math.min(95, data.floor * 450) + '%';
+      threshText.textContent = 'Floor: ' + (data.floor * 100).toFixed(1) + '%';
+      statusBadge.textContent = 'LISTENING';
+      statusBadge.className = 'status-badge';
+    } else if (data.type === 'meters') {
+      const maxVal = parseFloat(maxSlider.value);
+      micMeter.style.width = Math.min(100, data.energy * 450) + '%';
+      outMeter.style.width = Math.min(100, (data.gain / maxVal) * 100) + '%';
+      if (statusBadge.textContent !== 'CALIBRATING...') {
+        statusBadge.textContent = data.active ? 'MASKING VOICE' : 'LISTENING';
+        statusBadge.className = data.active ? 'status-badge triggered' : 'status-badge';
+      }
+    }
+  }
+
+  async function start() {
+    clearError();
+    try {
+      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+      audioCtx = new AudioContextClass();
+
+      const audioConstraints = {
+        echoCancellation: false,
+        noiseSuppression: false,
+        autoGainControl: false
+      };
+      if (micSelect.value) {
+        audioConstraints.deviceId = { exact: micSelect.value };
+      }
+
+      micStream = await navigator.mediaDevices.getUserMedia({ audio: audioConstraints });
+      await populateMicrophones();
+
+      const micSource = audioCtx.createMediaStreamSource(micStream);
+
+      const hp = audioCtx.createBiquadFilter();
+      hp.type = 'highpass';
+      hp.frequency.value = 400;
+
+      const lp = audioCtx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = 2800;
+
+      let dspNode = null;
+      // Data URI works on file:// origins where Chrome blocks blob:null worklets
+      try {
+        const dataUri = 'data:application/javascript;charset=utf-8,' + encodeURIComponent(workletSource);
+        await audioCtx.audioWorklet.addModule(dataUri);
+        const stereoOut = new Array(1);
+        stereoOut[0] = 2;
+        const workletNode = new AudioWorkletNode(audioCtx, 'voice-masker', {
+          numberOfInputs: 1,
+          numberOfOutputs: 1,
+          outputChannelCount: stereoOut
+        });
+        workletNode.port.onmessage = (e) => handleDspMessage(e.data);
+        dspPort = workletNode.port;
+        dspNode = workletNode;
+      } catch (workletErr) {
+        const fallbackNode = createFallbackProcessor(audioCtx, audioCtx.sampleRate);
+        fallbackNode.onMessage = handleDspMessage;
+        dspPort = fallbackNode;
+        dspNode = fallbackNode;
+      }
+
+      const vowelEQ = audioCtx.createBiquadFilter();
+      vowelEQ.type = 'peaking';
+      vowelEQ.frequency.value = 520;
+      vowelEQ.Q.value = 1.0;
+      vowelEQ.gain.value = 4.5;
+
+      const consonantEQ = audioCtx.createBiquadFilter();
+      consonantEQ.type = 'peaking';
+      consonantEQ.frequency.value = 2100;
+      consonantEQ.Q.value = 1.1;
+      consonantEQ.gain.value = 5.5;
+
+      const fatigueCut = audioCtx.createBiquadFilter();
+      fatigueCut.type = 'lowpass';
+      fatigueCut.frequency.value = 5500;
+
+      const limiter = audioCtx.createDynamicsCompressor();
+      limiter.threshold.value = -5;
+      limiter.knee.value = 8;
+      limiter.ratio.value = 16;
+      limiter.attack.value = 0.003;
+      limiter.release.value = 0.1;
+
+      let lfoStep = 0;
+      lfoInterval = setInterval(() => {
+        if (!audioCtx) return;
+        lfoStep += 0.08;
+        vowelEQ.frequency.setTargetAtTime(520 + Math.sin(lfoStep) * 65, audioCtx.currentTime, 0.2);
+        consonantEQ.frequency.setTargetAtTime(2100 + Math.cos(lfoStep * 0.7) * 180, audioCtx.currentTime, 0.2);
+      }, 100);
+
+      micSource.connect(hp);
+      hp.connect(lp);
+      lp.connect(dspNode);
+      dspNode.connect(vowelEQ);
+      vowelEQ.connect(consonantEQ);
+      consonantEQ.connect(fatigueCut);
+      fatigueCut.connect(limiter);
+      limiter.connect(audioCtx.destination);
+
+      isRunning = true;
+      toggleBtn.textContent = 'Stop Masker';
+      toggleBtn.classList.add('active');
+      syncSettings();
+      triggerCalibration();
+
+      if ('wakeLock' in navigator) {
+        try {
+          wakeLock = await navigator.wakeLock.request('screen');
+        } catch (err) {}
+      }
+    } catch (err) {
+      stop();
+      showError('Error starting audio: ' + err.message);
+    }
+  }
+
+  function stop() {
+    isRunning = false;
+    if (lfoInterval) {
+      clearInterval(lfoInterval);
+      lfoInterval = null;
+    }
+    if (wakeLock) {
+      try { wakeLock.release(); } catch (e) {}
+      wakeLock = null;
+    }
+    if (micStream) {
+      micStream.getTracks().forEach((t) => t.stop());
+      micStream = null;
+    }
+    if (audioCtx) {
+      try { audioCtx.close(); } catch (e) {}
+      audioCtx = null;
+    }
+    dspPort = null;
+    toggleBtn.textContent = 'Start Masker';
+    toggleBtn.classList.remove('active');
+    calBtn.disabled = true;
+    statusBadge.textContent = 'IDLE';
+    statusBadge.className = 'status-badge';
+    micMeter.style.width = '0%';
+    outMeter.style.width = '0%';
+  }
+
+  toggleBtn.addEventListener('click', () => {
+    if (isRunning) stop();
+    else start();
+  });
+
+  calBtn.addEventListener('click', triggerCalibration);
+
+  document.addEventListener('keydown', (e) => {
+    if (e.code === 'Space' && document.activeElement.tagName !== 'BUTTON' && document.activeElement.tagName !== 'SELECT') {
+      e.preventDefault();
+      if (isRunning) stop();
+      else start();
+    }
+  });
+</script>
+</body>
+</html>
